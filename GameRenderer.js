@@ -2,6 +2,7 @@ class GameRenderer {
     constructor() {
         this.canvas = document.getElementById('game-canvas');
         this.ctx = this.canvas.getContext('2d');
+        this.playerImageCache = new Map();
     }
 
     setupCanvas() {
@@ -105,14 +106,28 @@ class GameRenderer {
         
         // Draw player as burger
         if (player.burgerImageUrl) {
-            const size = radius * 2;
-            this.ctx.drawImage(
-                { src: player.burgerImageUrl }, 
-                player.x - radius, 
-                player.y - radius, 
-                size, 
-                size
-            );
+            let img = this.playerImageCache.get(player.burgerImageUrl);
+            if (!img) {
+                img = new Image();
+                img.src = player.burgerImageUrl;
+                this.playerImageCache.set(player.burgerImageUrl, img);
+            }
+            
+            if (img.complete && img.naturalHeight !== 0) {
+                const size = radius * 2;
+                this.ctx.drawImage(
+                    img, 
+                    player.x - radius, 
+                    player.y - radius, 
+                    size, 
+                    size
+                );
+            } else {
+                // Fallback while image loads
+                this.ctx.font = `${radius * 1.5}px Arial`;
+                this.ctx.textAlign = 'center';
+                this.ctx.fillText('🍔', player.x, player.y + radius * 0.3);
+            }
         } else {
             // Fallback burger emoji
             this.ctx.font = `${radius * 1.5}px Arial`;
