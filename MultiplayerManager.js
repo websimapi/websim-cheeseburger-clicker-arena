@@ -164,4 +164,13 @@ class MultiplayerManager {
             echo: false
         });
     }
+
+    sendFreezeEffect(timestamp, duration) {
+        this.room.send({
+            type: 'freezeEffect',
+            timestamp: timestamp,
+            duration: duration,
+            echo: false // Don't send to self
+        });
+    }
 }

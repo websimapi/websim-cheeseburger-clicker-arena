@@ -59,6 +59,12 @@ class GameEngine {
                     player.burgerImageUrl = playerData.burgerImageUrl;
                     player.targetX = playerData.targetX || playerData.x;
                     player.targetY = playerData.targetY || playerData.y;
+                    
+                    // Apply freeze status from presence
+                    if (playerData.frozenUntil && Date.now() < playerData.frozenUntil) {
+                        player.frozenUntil = playerData.frozenUntil;
+                    }
+                    
                     this.otherPlayers.set(clientId, player);
                 }
             });
@@ -78,6 +84,9 @@ class GameEngine {
                     break;
                 case 'disconnected':
                     this.uiManager.showMessage(`${data.username} left the game`);
+                    break;
+                case 'freezeEffect':
+                    this.applyFreezeEffect(data.timestamp, data.duration);
                     break;
                 case 'gameStart':
                     if (this.gameState !== 'playing') {
@@ -500,15 +509,38 @@ class GameEngine {
     }
 
     collectPowerup(id, powerup) {
-        // Apply powerup effect
+        const timestamp = Date.now();
+        
+        // Apply powerup effect with timestamp
         this.powerups[powerup.type] = {
-            endTime: Date.now() + 15000, // 15 seconds
+            endTime: timestamp + 15000, // 15 seconds
+            startTime: timestamp,
             type: powerup.type
         };
+        
+        // Special handling for freeze powerup
+        if (powerup.type === 'freeze') {
+            // Send freeze effect to all other players
+            this.multiplayerManager.sendFreezeEffect(timestamp, 15000);
+        }
         
         this.multiplayerManager.collectPowerup(id, powerup.type);
         this.uiManager.updatePowerupDisplay(this.getActivePowerups());
         this.soundManager.playSound('powerup');
+    }
+
+    applyFreezeEffect(timestamp, duration) {
+        if (this.myPlayer) {
+            const frozenUntil = timestamp + duration;
+            this.myPlayer.frozenUntil = frozenUntil;
+            
+            // Update presence to broadcast frozen status
+            this.multiplayerManager.room.updatePresence({
+                frozenUntil: frozenUntil
+            });
+            
+            this.uiManager.showMessage('You have been frozen! ');
+        }
     }
 
     getActivePowerups() {

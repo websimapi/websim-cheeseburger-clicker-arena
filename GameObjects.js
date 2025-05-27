@@ -32,6 +32,7 @@ class Player {
         this.burgerType = 'small';
         this.burgerImageUrl = null;
         this.speed = 2;
+        this.frozenUntil = 0; // Timestamp when freeze effect ends
     }
 
     updateTarget(x, y) {
@@ -45,7 +46,13 @@ class Player {
         const distance = Math.sqrt(dx * dx + dy * dy);
         
         if (distance > 5) {
-            const moveSpeed = this.speed / Math.sqrt(this.size); // Bigger = slower
+            let moveSpeed = this.speed / Math.sqrt(this.size); // Bigger = slower
+            
+            // Apply freeze effect - reduce speed to 1/4
+            if (Date.now() < this.frozenUntil) {
+                moveSpeed *= 0.25;
+            }
+            
             this.x += (dx / distance) * moveSpeed;
             this.y += (dy / distance) * moveSpeed;
         }

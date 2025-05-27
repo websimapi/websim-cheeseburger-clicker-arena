@@ -104,6 +104,13 @@ class GameRenderer {
         
         const radius = player.getRadius();
         
+        // Add freeze visual effect
+        if (Date.now() < player.frozenUntil) {
+            this.ctx.shadowColor = '#87CEEB';
+            this.ctx.shadowBlur = 15;
+            this.ctx.globalAlpha = 0.8;
+        }
+        
         // Draw player as burger
         if (player.burgerImageUrl) {
             let img = this.playerImageCache.get(player.burgerImageUrl);
@@ -133,6 +140,17 @@ class GameRenderer {
             this.ctx.font = `${radius * 1.5}px Arial`;
             this.ctx.textAlign = 'center';
             this.ctx.fillText('🍔', player.x, player.y + radius * 0.3);
+        }
+        
+        // Add freeze indicator
+        if (Date.now() < player.frozenUntil) {
+            this.ctx.font = '16px Arial';
+            this.ctx.textAlign = 'center';
+            this.ctx.fillStyle = '#87CEEB';
+            this.ctx.strokeStyle = 'white';
+            this.ctx.lineWidth = 2;
+            this.ctx.strokeText('🧊', player.x + radius, player.y - radius);
+            this.ctx.fillText('🧊', player.x + radius, player.y - radius);
         }
         
         // Username
