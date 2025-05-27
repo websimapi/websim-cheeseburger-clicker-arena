@@ -140,4 +140,28 @@ class MultiplayerManager {
             isMe: clientId === this.room.clientId
         }));
     }
+
+    updatePlayerPosition(x, y) {
+        this.room.updatePresence({
+            targetX: x,
+            targetY: y
+        });
+    }
+
+    updatePlayerStats(score, size, burgerType, burgerImageUrl) {
+        this.room.updatePresence({
+            score: score,
+            size: size,
+            burgerType: burgerType,
+            burgerImageUrl: burgerImageUrl
+        });
+    }
+
+    eatPlayer(eatenPlayerId) {
+        this.room.send({
+            type: 'playerEaten',
+            eatenPlayerId: eatenPlayerId,
+            echo: false
+        });
+    }
 }

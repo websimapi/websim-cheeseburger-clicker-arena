@@ -101,21 +101,38 @@ class GameRenderer {
     renderPlayer(player) {
         this.ctx.save();
         
-        this.ctx.beginPath();
-        this.ctx.arc(player.x, player.y, 15, 0, Math.PI * 2);
-        this.ctx.fillStyle = '#4169E1';
-        this.ctx.fill();
-        this.ctx.strokeStyle = 'white';
-        this.ctx.lineWidth = 2;
-        this.ctx.stroke();
+        const radius = player.getRadius();
         
+        // Draw player as burger
+        if (player.burgerImageUrl) {
+            const size = radius * 2;
+            this.ctx.drawImage(
+                { src: player.burgerImageUrl }, 
+                player.x - radius, 
+                player.y - radius, 
+                size, 
+                size
+            );
+        } else {
+            // Fallback burger emoji
+            this.ctx.font = `${radius * 1.5}px Arial`;
+            this.ctx.textAlign = 'center';
+            this.ctx.fillText('🍔', player.x, player.y + radius * 0.3);
+        }
+        
+        // Username
         this.ctx.font = '12px Arial';
         this.ctx.textAlign = 'center';
         this.ctx.fillStyle = 'white';
         this.ctx.strokeStyle = 'black';
-        this.ctx.lineWidth = 1;
-        this.ctx.strokeText(player.username, player.x, player.y - 25);
-        this.ctx.fillText(player.username, player.x, player.y - 25);
+        this.ctx.lineWidth = 2;
+        this.ctx.strokeText(player.username, player.x, player.y - radius - 10);
+        this.ctx.fillText(player.username, player.x, player.y - radius - 10);
+        
+        // Size indicator
+        this.ctx.font = '10px Arial';
+        this.ctx.strokeText(`${player.size.toFixed(1)}x`, player.x, player.y - radius + 5);
+        this.ctx.fillText(`${player.size.toFixed(1)}x`, player.x, player.y - radius + 5);
         
         this.ctx.restore();
     }

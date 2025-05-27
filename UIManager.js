@@ -9,29 +9,13 @@ class UIManager {
     }
 
     showGameOverScreen(finalData) {
-        document.getElementById('game-over-screen').classList.remove('hidden');
-        
-        document.getElementById('game-result').textContent = 
-            finalData.isWinner ? '🏆 You Won! 🏆' : `${finalData.winner.username} Wins!`;
-            
-        const finalScoresHtml = finalData.scores.map((player, index) => 
-            `<div class="final-score-item ${player.isMe ? 'me' : ''}">
-                <span class="rank">#${index + 1}</span>
-                <span class="name">${player.username}</span>
-                <span class="score">${player.score} 🍔</span>
-            </div>`
-        ).join('');
-        
-        document.getElementById('final-scores').innerHTML = finalScoresHtml;
-        
-        // Auto-hide after 4 seconds for continuous play
-        setTimeout(() => {
-            this.hideGameOverScreen();
-        }, 4000);
+        // Remove game over screen - continuous play
+        return;
     }
 
     hideGameOverScreen() {
-        document.getElementById('game-over-screen').classList.add('hidden');
+        // Remove game over screen - continuous play  
+        return;
     }
 
     updatePlayerName(playerName) {
@@ -42,9 +26,11 @@ class UIManager {
         document.getElementById('round-status').textContent = status;
     }
 
-    updateScore(score, combo) {
+    updatePlayerInfo(score, size, burgerType) {
         document.getElementById('score-value').textContent = score;
-        document.getElementById('combo-value').textContent = combo;
+        // Update combo display to show size
+        document.getElementById('combo-value').textContent = `${size.toFixed(1)}x`;
+        document.querySelector('.combo-label').textContent = 'Size:';
     }
 
     updateTimer(timeRemaining) {

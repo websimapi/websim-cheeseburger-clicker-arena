@@ -1,6 +1,8 @@
 class GameEngine {
     constructor() {
-        this.gameState = 'menu'; // menu, playing, gameOver
+        this.gameState = 'menu';
+        this.myPlayer = null;
+        this.otherPlayers = new Map();
         this.myScore = 0;
         this.combo = 0;
         this.lastClickTime = 0;
@@ -36,6 +38,7 @@ class GameEngine {
 
     setupEventListeners() {
         this.renderer.canvas.addEventListener('click', (e) => this.handleCanvasClick(e));
+        this.renderer.canvas.addEventListener('mousemove', (e) => this.handleMouseMove(e));
         
         document.getElementById('join-game-btn').addEventListener('click', () => this.joinMultiplayerGame());
         document.getElementById('practice-btn').addEventListener('click', () => this.startPracticeGame());
@@ -44,7 +47,22 @@ class GameEngine {
     }
 
     setupMultiplayerCallbacks() {
-        this.multiplayerManager.onPresenceUpdate(() => {
+        this.multiplayerManager.onPresenceUpdate((presence) => {
+            this.otherPlayers.clear();
+            Object.entries(presence).forEach(([clientId, playerData]) => {
+                if (clientId !== this.multiplayerManager.room.clientId && playerData.x && playerData.y) {
+                    const player = new Player(clientId, playerData.x, playerData.y, 
+                        this.multiplayerManager.room.peers[clientId]?.username);
+                    player.score = playerData.score || 0;
+                    player.size = playerData.size || 1.0;
+                    player.burgerType = playerData.burgerType || 'small';
+                    player.burgerImageUrl = playerData.burgerImageUrl;
+                    player.targetX = playerData.targetX || playerData.x;
+                    player.targetY = playerData.targetY || playerData.y;
+                    this.otherPlayers.set(clientId, player);
+                }
+            });
+            
             this.uiManager.updateLeaderboard(this.getLeaderboardData());
             this.uiManager.updatePlayerCount(this.getPlayerCount());
         });
@@ -62,7 +80,6 @@ class GameEngine {
                     this.uiManager.showMessage(`${data.username} left the game`);
                     break;
                 case 'gameStart':
-                    // Only start if not already playing
                     if (this.gameState !== 'playing') {
                         this.startGame();
                     }
@@ -76,6 +93,11 @@ class GameEngine {
                 case 'powerupCollected':
                     this.soundManager.playSound('powerup');
                     break;
+                case 'playerEaten':
+                    if (data.eatenPlayerId === this.multiplayerManager.room.clientId) {
+                        this.respawnPlayer();
+                    }
+                    break;
             }
         });
     }
@@ -84,34 +106,31 @@ class GameEngine {
         this.practiceMode = false;
         this.uiManager.hideWelcomeScreen();
         
+        this.myPlayer = new Player(
+            'me',
+            Math.random() * this.renderer.canvas.width,
+            Math.random() * this.renderer.canvas.height,
+            this.multiplayerManager.getPlayerName()
+        );
+        
+        this.myPlayer.burgerImageUrl = await this.assetManager.generateBurgerImage('small', 1);
+        
         this.multiplayerManager.joinGame({
+            x: this.myPlayer.x,
+            y: this.myPlayer.y,
+            targetX: this.myPlayer.x,
+            targetY: this.myPlayer.y,
             score: 0,
-            x: Math.random() * this.renderer.canvas.width,
-            y: Math.random() * this.renderer.canvas.height,
-            powerups: {},
+            size: 1.0,
+            burgerType: 'small',
+            burgerImageUrl: this.myPlayer.burgerImageUrl,
             ready: true
         });
 
-        // Check if game is already active, if not start it immediately
-        const roomState = this.multiplayerManager.getRoomState();
-        if (roomState.gameActive) {
-            // Join ongoing game
-            this.gameState = 'playing';
-            this.myScore = 0;
-            this.combo = 0;
-            this.powerups = {};
-            this.gameTimer = roomState.timer || 60;
-            
-            this.uiManager.updateRoundStatus('Game in Progress!');
-            this.uiManager.updateScore(0, 0);
-            this.uiManager.updateTimer(this.gameTimer);
-            
-            this.gameInterval = setInterval(() => this.gameLoop(), 1000/60);
-            this.timerInterval = setInterval(() => this.updateTimer(), 1000);
-        } else {
-            // Start new game immediately
-            this.startGame();
-        }
+        this.gameState = 'playing';
+        this.gameInterval = setInterval(() => this.gameLoop(), 1000/60);
+        
+        this.uiManager.updateRoundStatus('Live Arena - Eat or Be Eaten!');
     }
 
     startPracticeGame() {
@@ -167,6 +186,12 @@ class GameEngine {
     }
 
     gameLoop() {
+        if (this.myPlayer) {
+            this.myPlayer.moveTowardsTarget();
+            this.updatePlayerMovement();
+            this.checkPlayerCollisions();
+        }
+        
         this.updateGame();
         this.renderer.render(this.getRenderData());
     }
@@ -247,6 +272,17 @@ class GameEngine {
         }
     }
 
+    handleMouseMove(e) {
+        if (this.gameState !== 'playing' || !this.myPlayer) return;
+        
+        const rect = this.renderer.canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        
+        this.myPlayer.updateTarget(x, y);
+        this.multiplayerManager.updatePlayerPosition(x, y);
+    }
+
     handleCanvasClick(e) {
         if (this.gameState !== 'playing') return;
         
@@ -254,137 +290,127 @@ class GameEngine {
         const x = e.clientX - rect.left;
         const y = e.clientY - rect.top;
         
-        this.soundManager.playSound('click');
+        if (this.myPlayer) {
+            this.myPlayer.updateTarget(x, y);
+            this.multiplayerManager.updatePlayerPosition(x, y);
+        }
         
-        const items = this.practiceMode ? this.practiceItems : this.multiplayerManager.getRoomState();
-        const burgers = this.practiceMode ? items : (items.burgers || {});
+        this.checkBurgerCollection(x, y);
+    }
+
+    checkBurgerCollection(x, y) {
+        if (!this.myPlayer) return;
+        
+        const playerRadius = this.myPlayer.getRadius();
+        const items = this.multiplayerManager.getRoomState();
+        const burgers = items.burgers || {};
         
         for (const [id, burger] of Object.entries(burgers)) {
-            if (burger && this.isPointInBurger(x, y, burger)) {
-                this.collectBurger(id, burger);
-                break;
-            }
-        }
-        
-        const powerups = this.practiceMode ? items : (items.powerups || {});
-        
-        for (const [id, powerup] of Object.entries(powerups)) {
-            if (powerup && this.isPointInPowerup(x, y, powerup)) {
-                this.collectPowerup(id, powerup);
-                break;
-            }
-        }
-    }
-
-    isPointInBurger(x, y, burger) {
-        const distance = Math.sqrt((x - burger.x) ** 2 + (y - burger.y) ** 2);
-        return distance < 30;
-    }
-
-    isPointInPowerup(x, y, powerup) {
-        const distance = Math.sqrt((x - powerup.x) ** 2 + (y - powerup.y) ** 2);
-        return distance < 25;
-    }
-
-    collectBurger(id, burger) {
-        const now = Date.now();
-        let points = burger.value;
-        
-        if (now - this.lastClickTime < 2000) {
-            this.combo++;
-        } else {
-            this.combo = 1;
-        }
-        this.lastClickTime = now;
-        
-        if (this.powerups.multiplier) {
-            points *= 2;
-        }
-        
-        if (this.combo > 1) {
-            points *= Math.min(this.combo, 5);
-        }
-        
-        this.myScore += points;
-        this.uiManager.updateScore(this.myScore, this.combo);
-        
-        if (this.practiceMode) {
-            delete this.practiceItems[id];
-        } else {
-            this.multiplayerManager.collectBurger(id, this.myScore, points);
-        }
-        
-        this.soundManager.playSound('collect');
-        this.resetComboTimeout();
-    }
-
-    collectPowerup(id, powerup) {
-        switch (powerup.type) {
-            case 'speed':
-                this.powerups.speed = { endTime: Date.now() + 10000 };
-                break;
-            case 'multiplier':
-                this.powerups.multiplier = { endTime: Date.now() + 15000 };
-                break;
-            case 'freeze':
-                this.powerups.freeze = { endTime: Date.now() + 5000 };
-                if (!this.practiceMode) {
-                    this.multiplayerManager.sendGameEvent('freezeEffect', { duration: 5000 });
+            if (burger) {
+                const distance = Math.sqrt(
+                    (this.myPlayer.x - burger.x) ** 2 + 
+                    (this.myPlayer.y - burger.y) ** 2
+                );
+                
+                if (distance < playerRadius + 25) {
+                    this.collectBurger(id, burger);
+                    break;
                 }
-                break;
+            }
         }
-        
-        if (this.practiceMode) {
-            delete this.practiceItems[id];
-        } else {
-            this.multiplayerManager.collectPowerup(id, powerup.type);
-        }
-        
-        this.soundManager.playSound('powerup');
-        this.uiManager.updatePowerupDisplay(this.getActivePowerups());
     }
 
-    resetComboTimeout() {
-        clearTimeout(this.comboTimeout);
-        this.comboTimeout = setTimeout(() => {
-            this.combo = 0;
-            this.uiManager.updateScore(this.myScore, 0);
-        }, 2000);
+    async collectBurger(id, burger) {
+        this.myPlayer.score += burger.value;
+        const sizeChanged = this.myPlayer.updateSize();
+        
+        if (sizeChanged) {
+            this.myPlayer.burgerImageUrl = await this.assetManager.generateBurgerImage(
+                this.myPlayer.burgerType,
+                this.myPlayer.size
+            );
+        }
+        
+        this.multiplayerManager.updatePlayerStats(
+            this.myPlayer.score,
+            this.myPlayer.size,
+            this.myPlayer.burgerType, 
+            this.myPlayer.burgerImageUrl
+        );
+        
+        this.multiplayerManager.collectBurger(id, this.myPlayer.score, burger.value);
+        this.uiManager.updatePlayerInfo(this.myPlayer.score, this.myPlayer.size, this.myPlayer.burgerType);
+    }
+
+    updatePlayerMovement() {
+        this.multiplayerManager.room.updatePresence({
+            x: this.myPlayer.x,
+            y: this.myPlayer.y
+        });
+    }
+
+    checkPlayerCollisions() {
+        if (!this.myPlayer) return;
+        
+        this.otherPlayers.forEach(otherPlayer => {
+            const distance = Math.sqrt(
+                (this.myPlayer.x - otherPlayer.x) ** 2 + 
+                (this.myPlayer.y - otherPlayer.y) ** 2
+            );
+            
+            const combinedRadius = this.myPlayer.getRadius() + otherPlayer.getRadius();
+            
+            if (distance < combinedRadius) {
+                if (this.myPlayer.canEat(otherPlayer)) {
+                    this.eatPlayer(otherPlayer);
+                } else if (otherPlayer.canEat(this.myPlayer)) {
+                    this.respawnPlayer();
+                }
+            }
+        });
+    }
+
+    async eatPlayer(otherPlayer) {
+        this.myPlayer.score += Math.floor(otherPlayer.size * 50);
+        const sizeChanged = this.myPlayer.updateSize();
+        
+        if (sizeChanged) {
+            this.myPlayer.burgerImageUrl = await this.assetManager.generateBurgerImage(
+                this.myPlayer.burgerType, 
+                this.myPlayer.size
+            );
+        }
+        
+        this.multiplayerManager.updatePlayerStats(
+            this.myPlayer.score,
+            this.myPlayer.size, 
+            this.myPlayer.burgerType,
+            this.myPlayer.burgerImageUrl
+        );
+        
+        this.multiplayerManager.eatPlayer(otherPlayer.id);
+        this.uiManager.updatePlayerInfo(this.myPlayer.score, this.myPlayer.size, this.myPlayer.burgerType);
+    }
+
+    respawnPlayer() {
+        this.myPlayer.x = Math.random() * this.renderer.canvas.width;
+        this.myPlayer.y = Math.random() * this.renderer.canvas.height;
+        this.myPlayer.score = 0;
+        this.myPlayer.size = 1.0;
+        this.myPlayer.burgerType = 'small';
+        
+        this.multiplayerManager.updatePlayerStats(0, 1.0, 'small', this.myPlayer.burgerImageUrl);
+        this.uiManager.updatePlayerInfo(0, 1.0, 'small');
     }
 
     updateTimer() {
-        this.gameTimer--;
-        this.uiManager.updateTimer(this.gameTimer);
-        
-        if (this.gameTimer <= 0) {
-            this.endGame();
-        }
-        
-        if (!this.practiceMode) {
-            this.multiplayerManager.updateTimer(this.gameTimer);
-        }
+        // Remove timer - continuous play  
+        return;
     }
 
     endGame() {
-        this.gameState = 'gameOver';
-        this.clearIntervals();
-        
-        if (!this.practiceMode) {
-            this.multiplayerManager.updateRoomState({
-                gameActive: false,
-                timer: 0
-            });
-            this.multiplayerManager.sendGameEvent('gameEnd');
-        }
-        
-        this.uiManager.showGameOverScreen(this.getFinalScores());
-        
-        // Auto-restart the game after 5 seconds for continuous play
-        setTimeout(() => {
-            if (!this.practiceMode && this.gameState === 'gameOver') {
-                this.startGame();
-            }
-        }, 5000);
+        // Remove game ending - continuous play
+        return;
     }
 
     playAgain() {
@@ -415,14 +441,18 @@ class GameEngine {
         }
     }
 
-    // Helper methods for providing data to other modules
     getRenderData() {
-        const items = this.practiceMode ? this.practiceItems : this.multiplayerManager.getRoomState();
+        const items = this.multiplayerManager.getRoomState();
+        const players = Array.from(this.otherPlayers.values());
+        if (this.myPlayer) {
+            players.push(this.myPlayer);
+        }
+        
         return {
-            burgers: this.practiceMode ? items : (items.burgers || {}),
-            powerups: this.practiceMode ? items : (items.powerups || {}),
-            players: this.practiceMode ? [] : this.multiplayerManager.getOtherPlayers(),
-            bots: this.practiceMode ? this.cpuBots : [],
+            burgers: items.burgers || {},
+            powerups: items.powerups || {},
+            players: players,
+            bots: [],
             images: this.assetManager.getImages()
         };
     }
@@ -452,17 +482,7 @@ class GameEngine {
         );
     }
 
-    getFinalScores() {
-        const finalScores = this.getLeaderboardData();
-        const winner = finalScores[0];
-        const isWinner = this.practiceMode ? winner.score === this.myScore : winner.isMe;
-        
-        return {
-            winner,
-            isWinner,
-            scores: finalScores
-        };
-    }
+    // Helper methods for providing data to other modules
 }
 
 // Initialize game when page loads

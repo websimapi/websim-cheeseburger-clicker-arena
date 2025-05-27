@@ -204,41 +204,13 @@ body {
 
 /* Game Over Screen */
 #game-over-screen {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.9);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 200;
+    display: none !important;
 }
 
-.game-over-content {
-    background: white;
-    padding: 40px;
-    border-radius: 20px;
-    text-align: center;
-    max-width: 600px;
-    position: relative;
-}
-
-.game-over-content::after {
-    content: "Next round starts in 5 seconds...";
-    position: absolute;
-    bottom: 10px;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: 14px;
-    color: #666;
-}
-
-#final-scores {
-    margin: 20px 0;
-    max-height: 300px;
-    overflow-y: auto;
+/* Update player rendering for burger sizes */
+.player-burger {
+    border-radius: 50%;
+    transition: all 0.2s ease;
 }
 
 /* Game Messages */
