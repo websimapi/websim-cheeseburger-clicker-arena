@@ -296,6 +296,7 @@ class GameEngine {
         }
         
         this.checkBurgerCollection(x, y);
+        this.checkPowerupCollection(x, y);
     }
 
     checkBurgerCollection(x, y) {
@@ -476,13 +477,45 @@ class GameEngine {
         return this.practiceMode ? this.cpuBots.length + 1 : this.multiplayerManager.getPlayerCount();
     }
 
+    checkPowerupCollection(x, y) {
+        if (!this.myPlayer) return;
+        
+        const playerRadius = this.myPlayer.getRadius();
+        const items = this.multiplayerManager.getRoomState();
+        const powerups = items.powerups || {};
+        
+        for (const [id, powerup] of Object.entries(powerups)) {
+            if (powerup) {
+                const distance = Math.sqrt(
+                    (this.myPlayer.x - powerup.x) ** 2 + 
+                    (this.myPlayer.y - powerup.y) ** 2
+                );
+                
+                if (distance < playerRadius + 25) {
+                    this.collectPowerup(id, powerup);
+                    break;
+                }
+            }
+        }
+    }
+
+    collectPowerup(id, powerup) {
+        // Apply powerup effect
+        this.powerups[powerup.type] = {
+            endTime: Date.now() + 15000, // 15 seconds
+            type: powerup.type
+        };
+        
+        this.multiplayerManager.collectPowerup(id, powerup.type);
+        this.uiManager.updatePowerupDisplay(this.getActivePowerups());
+        this.soundManager.playSound('powerup');
+    }
+
     getActivePowerups() {
         return Object.entries(this.powerups).filter(([type, data]) => 
             data.endTime > Date.now()
         );
     }
-
-    // Helper methods for providing data to other modules
 }
 
 // Initialize game when page loads
