@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cheeseburger Clicker Arena</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="game-container">
+        <!-- Header UI -->
+        <div id="header">
+            <div id="timer">
+                <span class="timer-label">Time:</span>
+                <span id="time-remaining">60</span>s
+            </div>
+            <div id="round-info">
+                <span id="round-status">Waiting for players...</span>
+            </div>
+            <div id="player-count">
+                <span class="players-label">Players:</span>
+                <span id="player-count-value">1</span>
+            </div>
+        </div>
+
+        <!-- Main Game Area -->
+        <div id="game-arena">
+            <canvas id="game-canvas" width="1200" height="800"></canvas>
+            
+            <!-- UI Overlays -->
+            <div id="ui-overlay">
+                <!-- Leaderboard -->
+                <div id="leaderboard">
+                    <h3>🏆 Leaderboard</h3>
+                    <div id="leaderboard-list"></div>
+                </div>
+
+                <!-- Player Info -->
+                <div id="player-info">
+                    <div id="my-score">
+                        <span class="score-label">Your Score:</span>
+                        <span id="score-value">0</span>
+                        <span class="burger-icon">🍔</span>
+                    </div>
+                    <div id="combo-meter">
+                        <span class="combo-label">Combo:</span>
+                        <span id="combo-value">0</span>x
+                    </div>
+                </div>
+
+                <!-- Power-up Display -->
+                <div id="active-powerups">
+                    <h4>Active Power-ups:</h4>
+                    <div id="powerup-list"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Messages -->
+        <div id="game-messages">
+            <div id="message-display"></div>
+        </div>
+
+        <!-- Welcome Screen -->
+        <div id="welcome-screen">
+            <div class="welcome-content">
+                <h1>🍔 Cheeseburger Clicker Arena 🍔</h1>
+                <p>Click burgers to score points! Compete with other players in real-time!</p>
+                <div class="game-modes">
+                    <button id="join-game-btn" class="game-btn primary">Join Multiplayer Game</button>
+                    <button id="practice-btn" class="game-btn secondary">Practice vs CPU</button>
+                </div>
+                <div class="player-info-input">
+                    <p>Welcome, <span id="player-name">Player</span>!</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="game-over-screen" class="hidden">
+            <div class="game-over-content">
+                <h2 id="game-result">Game Over!</h2>
+                <div id="final-scores"></div>
+                <div class="game-over-actions">
+                    <button id="play-again-btn" class="game-btn primary">Play Again</button>
+                    <button id="main-menu-btn" class="game-btn secondary">Main Menu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Audio -->
+    <audio id="click-sound" preload="auto">
+        <source src="click.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="collect-sound" preload="auto">
+        <source src="collect.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="powerup-sound" preload="auto">
+        <source src="powerup.mp3" type="audio/mpeg">
+    </audio>
+
+    <script src="game.js"></script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
+
