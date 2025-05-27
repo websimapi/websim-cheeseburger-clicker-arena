@@ -62,7 +62,10 @@ class GameEngine {
                     this.uiManager.showMessage(`${data.username} left the game`);
                     break;
                 case 'gameStart':
-                    this.startGame();
+                    // Only start if not already playing
+                    if (this.gameState !== 'playing') {
+                        this.startGame();
+                    }
                     break;
                 case 'gameEnd':
                     this.endGame();
@@ -80,8 +83,6 @@ class GameEngine {
     async joinMultiplayerGame() {
         this.practiceMode = false;
         this.uiManager.hideWelcomeScreen();
-        this.gameState = 'waiting';
-        this.uiManager.updateRoundStatus('Waiting for players...');
         
         this.multiplayerManager.joinGame({
             score: 0,
@@ -91,7 +92,26 @@ class GameEngine {
             ready: true
         });
 
-        this.checkGameStart();
+        // Check if game is already active, if not start it immediately
+        const roomState = this.multiplayerManager.getRoomState();
+        if (roomState.gameActive) {
+            // Join ongoing game
+            this.gameState = 'playing';
+            this.myScore = 0;
+            this.combo = 0;
+            this.powerups = {};
+            this.gameTimer = roomState.timer || 60;
+            
+            this.uiManager.updateRoundStatus('Game in Progress!');
+            this.uiManager.updateScore(0, 0);
+            this.uiManager.updateTimer(this.gameTimer);
+            
+            this.gameInterval = setInterval(() => this.gameLoop(), 1000/60);
+            this.timerInterval = setInterval(() => this.updateTimer(), 1000);
+        } else {
+            // Start new game immediately
+            this.startGame();
+        }
     }
 
     startPracticeGame() {
@@ -118,13 +138,6 @@ class GameEngine {
         }
     }
 
-    checkGameStart() {
-        const playerCount = this.multiplayerManager.getPlayerCount();
-        if (playerCount >= 2) {
-            this.multiplayerManager.sendGameEvent('gameStart');
-        }
-    }
-
     startGame() {
         this.gameState = 'playing';
         this.myScore = 0;
@@ -146,6 +159,7 @@ class GameEngine {
                 powerups: {},
                 timer: this.gameTimer
             });
+            this.multiplayerManager.sendGameEvent('gameStart');
         }
         
         this.spawnBurger();
@@ -356,10 +370,21 @@ class GameEngine {
         this.clearIntervals();
         
         if (!this.practiceMode) {
+            this.multiplayerManager.updateRoomState({
+                gameActive: false,
+                timer: 0
+            });
             this.multiplayerManager.sendGameEvent('gameEnd');
         }
         
         this.uiManager.showGameOverScreen(this.getFinalScores());
+        
+        // Auto-restart the game after 5 seconds for continuous play
+        setTimeout(() => {
+            if (!this.practiceMode && this.gameState === 'gameOver') {
+                this.startGame();
+            }
+        }, 5000);
     }
 
     playAgain() {

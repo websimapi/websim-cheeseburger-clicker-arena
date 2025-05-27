@@ -23,6 +23,11 @@ class UIManager {
         ).join('');
         
         document.getElementById('final-scores').innerHTML = finalScoresHtml;
+        
+        // Auto-hide after 4 seconds for continuous play
+        setTimeout(() => {
+            this.hideGameOverScreen();
+        }, 4000);
     }
 
     hideGameOverScreen() {

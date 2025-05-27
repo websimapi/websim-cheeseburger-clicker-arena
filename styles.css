@@ -222,6 +222,17 @@ body {
     border-radius: 20px;
     text-align: center;
     max-width: 600px;
+    position: relative;
+}
+
+.game-over-content::after {
+    content: "Next round starts in 5 seconds...";
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 14px;
+    color: #666;
 }
 
 #final-scores {
@@ -304,4 +315,3 @@ body {
 .powerup-glow {
     animation: powerupGlow 1s ease-in-out infinite;
 }
-
